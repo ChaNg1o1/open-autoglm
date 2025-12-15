@@ -12,6 +12,16 @@ from typing import Tuple
 from PIL import Image
 
 
+def _is_black_image(img: Image.Image, threshold: int = 10) -> bool:
+    """Check if an image is mostly black (indicating sensitive screen)."""
+    # Convert to grayscale to check brightness
+    gray = img.convert('L')
+    # Get average brightness
+    avg_brightness = sum(gray.getdata()) / (gray.width * gray.height)
+    # If average brightness is very low, it's likely a black/protected screen
+    return avg_brightness < threshold
+
+
 @dataclass
 class Screenshot:
     """Represents a captured screenshot."""
@@ -69,6 +79,10 @@ def get_screenshot(device_id: str | None = None, timeout: int = 10) -> Screensho
         img = Image.open(temp_path)
         width, height = img.size
 
+        # Check if image is black (indicating sensitive screen)
+        is_sensitive = _is_black_image(img)
+        print(f"[DEBUG] Image is black: {is_sensitive}")  # Debug line
+
         buffered = BytesIO()
         img.save(buffered, format="PNG")
         base64_data = base64.b64encode(buffered.getvalue()).decode("utf-8")
@@ -77,7 +91,7 @@ def get_screenshot(device_id: str | None = None, timeout: int = 10) -> Screensho
         os.remove(temp_path)
 
         return Screenshot(
-            base64_data=base64_data, width=width, height=height, is_sensitive=False
+            base64_data=base64_data, width=width, height=height, is_sensitive=is_sensitive
         )
 
     except Exception as e:
